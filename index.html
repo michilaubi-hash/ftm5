@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>FTN – Punktezähler</title>
+
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0b0f16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FTN Punkte">
+
+  <style>
+    :root{
+      --bg:#0b0f16;
+      --surface:#0f172a;
+      --surface2:rgba(255,255,255,.04);
+      --text:#e5e7eb;
+      --muted:#9aa4b2;
+      --line:rgba(255,255,255,.10);
+      --field:rgba(255,255,255,.07);
+      --fieldLine:rgba(255,255,255,.14);
+      --accent:#60a5fa;
+      --danger:#fb7185;
+      --ok:#34d399;
+      --shadow: 0 16px 40px rgba(0,0,0,.35);
+      --r:16px;
+
+      /* Summe highlight */
+      --sumBg: rgba(96,165,250,.10);
+      --sumLine: rgba(96,165,250,.28);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:-apple-system, system-ui, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1100px 700px at 20% -10%, #111c35 0%, var(--bg) 55%);
+      color: var(--text);
+    }
+    .wrap{
+      max-width:720px;
+      margin:0 auto;
+      padding: 14px 12px 88px;
+      padding-bottom: calc(88px + env(safe-area-inset-bottom));
+    }
+
+    .top{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:10px;
+      padding: 2px 2px 10px;
+    }
+    h1{ margin:0; font-size: 18px; font-weight: 850; letter-spacing: .2px; }
+    .status{
+      font-size:12px;
+      color: var(--muted);
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 999px;
+      padding: 8px 10px;
+      height: 34px;
+      white-space: nowrap;
+      display:flex;
+      align-items:center;
+      gap:8px;
+    }
+    .dot{width:8px;height:8px;border-radius:999px;background:var(--accent);opacity:.9}
+
+    .section{ margin: 12px 0; }
+    .sectionTitle{
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 800;
+      padding: 0 6px 8px;
+      letter-spacing:.2px;
+    }
+
+    .group{
+      background: rgba(15,23,42,.78);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: var(--r);
+      overflow:hidden;
+      box-shadow: var(--shadow);
+    }
+
+   
+
+/* Summe group highlight (stärker abgegrenzt, aber clean) */
+.group.sum{
+  background:
+    linear-gradient(180deg, rgba(96,165,250,.18), rgba(15,23,42,.82) 55%),
+    rgba(15,23,42,.78);
+  border: 2px solid rgba(96,165,250,.45);
+  border-radius: calc(var(--r) + 2px);
+  box-shadow:
+    0 16px 40px rgba(0,0,0,.35),
+    0 0 0 4px rgba(96,165,250,.08);
+}
+
+    .row{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding: 12px 12px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .row:last-child{ border-bottom:0; }
+
+    .left{
+      display:flex;
+      flex-direction:column;
+      gap:2px;
+      min-width: 0;
+    }
+    .label{
+      font-size: 14px;
+      font-weight: 850;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+
+    .inputs{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      flex: 0 0 auto;
+    }
+    .num{
+      width: 74px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--fieldLine);
+      background: var(--field);
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 800;
+      text-align:center;
+      outline:none;
+      -webkit-appearance:none;
+      appearance:none;
+    }
+    .num:focus{
+      border-color: rgba(96,165,250,.55);
+      box-shadow: 0 0 0 3px rgba(96,165,250,.15);
+    }
+    .pts{
+      min-width: 64px;
+      height: 40px;
+      padding: 0 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-weight: 950;
+      font-size: 14px;
+      letter-spacing:.2px;
+    }
+    .pts.good{ color: var(--ok); }
+    .pts.bad{ color: var(--danger); }
+
+    /* Bigger sum number */
+    .sumPts{
+      min-width: 92px;
+      height: 44px;
+      font-size: 16px;
+      background: rgba(96,165,250,.12);
+      border-color: rgba(96,165,250,.22);
+    }
+
+    .roundHeader{
+      padding: 12px 12px 10px;
+      background: rgba(255,255,255,.03);
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      font-weight: 900;
+      font-size: 13px;
+      letter-spacing:.2px;
+    }
+
+    /* Column header row for clarity */
+    .colHeader{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding: 8px 12px 10px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing:.3px;
+    }
+    .colHeader .spacerName{
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .colHeader .cols{
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+    .colTag{
+      width: 74px;
+      text-align:center;
+    }
+    .colTagPts{
+      width: 64px;
+      text-align:center;
+    }
+
+    .warnRow{
+      padding: 10px 12px;
+      background: rgba(251,113,133,.12);
+      color: #fecdd3;
+      font-size: 12px;
+      font-weight: 900;
+      border-top: 1px solid rgba(251,113,133,.20);
+    }
+
+    /* Settings */
+    .nameRow{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      width:100%;
+    }
+    .nameInput{
+      flex: 1 1 auto;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--fieldLine);
+      padding: 0 10px;
+      font-size: 14px;
+      font-weight: 800;
+      outline:none;
+      background: var(--field);
+      color: var(--text);
+    }
+    .nameInput:focus{
+      border-color: rgba(96,165,250,.55);
+      box-shadow: 0 0 0 3px rgba(96,165,250,.15);
+    }
+    .iconBtn{
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+      font-weight: 950;
+      font-size: 18px;
+      line-height: 1;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color: var(--danger);
+      cursor:pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .iconBtn[disabled]{ opacity:.35; cursor:not-allowed; }
+
+    .btnRow{
+      padding: 12px;
+      display:flex;
+      gap:10px;
+    }
+    .btn{
+      flex:1 1 auto;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      font-weight: 900;
+      font-size: 14px;
+      cursor:pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn.primary{
+      border-color: rgba(96,165,250,.35);
+      background: linear-gradient(180deg, rgba(96,165,250,.20), rgba(96,165,250,.08));
+    }
+    .btn.danger{
+      border-color: rgba(251,113,133,.35);
+      background: linear-gradient(180deg, rgba(251,113,133,.18), rgba(251,113,133,.07));
+      color: #ffd0d7;
+    }
+
+    .tabbar{
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      padding: 10px 12px;
+      padding-bottom: calc(10px + env(safe-area-inset-bottom));
+      background: rgba(11,15,22,.72);
+      border-top: 1px solid rgba(255,255,255,.10);
+      backdrop-filter: blur(10px);
+    }
+    .tabs{
+      max-width:720px;
+      margin:0 auto;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+    }
+    .tab{
+      height:44px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+      color: var(--muted);
+      font-weight: 950;
+      display:flex; align-items:center; justify-content:center;
+      cursor:pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tab.active{
+      background: rgba(255,255,255,.10);
+      color: var(--text);
+      border-color: rgba(255,255,255,.18);
+    }
+
+    .screen{ display:none; }
+    .screen.active{ display:block; }
+
+    @media (max-width: 380px){
+      .num{ width: 66px; }
+      .colTag{ width: 66px; }
+      .pts{ min-width: 58px; }
+      .colTagPts{ width: 58px; }
+      .sumPts{ min-width: 86px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1>FTN Punktezähler</h1>
+      <div class="status"><span class="dot"></span><span id="statusText">bereit</span></div>
+    </div>
+
+    <!-- SCORE -->
+    <div class="screen active" id="screenScore">
+      <div class="section">
+        <div class="sectionTitle">Runden</div>
+        <div id="rounds"></div>
+      </div>
+
+      <div class="section">
+        <div class="sectionTitle">Summe</div>
+        <div class="group sum" id="sumGroup"></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="screen" id="screenSettings">
+      <div class="section">
+        <div class="sectionTitle">Regeln</div>
+        <div class="group">
+          <div class="row">
+            <div class="left">
+              <div class="label">0 in Folge</div>
+              <div class="hint" id="zeroRuleHint">Max. 2× 0 hintereinander</div>
+            </div>
+            <div class="inputs">
+              <input class="num" type="number" min="0" inputmode="numeric"
+                data-kind="maxZero" id="maxZeroInput" value="2">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="sectionTitle">Spieler</div>
+        <div class="group" id="playersGroup"></div>
+      </div>
+
+      <div class="section">
+        <div class="sectionTitle">Aktionen</div>
+        <div class="group">
+          <div class="btnRow">
+            <button class="btn" onclick="addPlayer()">+ Spieler</button>
+            <button class="btn danger" onclick="resetAll()">Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Tabs -->
+  <div class="tabbar">
+    <div class="tabs">
+      <div class="tab active" id="tabScore" onclick="showScreen('score')">Punkte</div>
+      <div class="tab" id="tabSettings" onclick="showScreen('settings')">Einstellungen</div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "ftn_dark_clean_v3";
+
+    let state = loadState();
+
+    function defaultState(){
+      return {
+        players:["Spieler 1","Spieler 2","Spieler 3"],
+        rounds:[],
+        rules: { maxZeroStreak: 2 }
+      };
+    }
+
+    function sanitizeState(s){
+      if (!s || !Array.isArray(s.players) || s.players.length < 1) s = defaultState();
+      if (!Array.isArray(s.rounds)) s.rounds = [];
+      if (!s.rules || typeof s.rules !== "object") s.rules = { maxZeroStreak: 2 };
+
+      const mz = Number(s.rules.maxZeroStreak);
+      s.rules.maxZeroStreak = Number.isFinite(mz) ? Math.max(0, Math.floor(mz)) : 2;
+
+      for (const r of s.rounds){
+        if (!Array.isArray(r.bid)) r.bid = [];
+        if (!Array.isArray(r.actual)) r.actual = [];
+        while (r.bid.length < s.players.length) r.bid.push(null);
+        while (r.actual.length < s.players.length) r.actual.push(null);
+        if (r.bid.length > s.players.length) r.bid = r.bid.slice(0, s.players.length);
+        if (r.actual.length > s.players.length) r.actual = r.actual.slice(0, s.players.length);
+      }
+      return s;
+    }
+
+    function loadState(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? sanitizeState(JSON.parse(raw)) : sanitizeState(defaultState());
+      }catch{
+        return sanitizeState(defaultState());
+      }
+    }
+    function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function setStatus(msg){ document.getElementById("statusText").textContent = msg; }
+
+    function ensureAtLeastOneRound(){
+      if (state.rounds.length === 0){
+        state.rounds.push({ bid: new Array(state.players.length).fill(null), actual: new Array(state.players.length).fill(null) });
+      }
+    }
+
+    function numOrNull(v){
+      if (v === "" || v === null || v === undefined) return null;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function calcPoints(bid, actual){
+      if (bid === null || actual === null) return 0;
+      if (bid === actual) return 10 + (bid * bid);
+      return -Math.abs(bid - actual);
+    }
+    function ptsClass(pts){
+      if (pts > 0) return "good";
+      if (pts < 0) return "bad";
+      return "";
+    }
+
+    function isForbiddenZero(r,p){
+      const bid = state.rounds[r]?.bid?.[p];
+      if (bid !== 0) return false;
+
+      const k = state.rules.maxZeroStreak;
+      if (k <= 0) return true;
+
+      for (let i = 1; i <= k; i++){
+        const prev = (r - i >= 0) ? state.rounds[r - i].bid[p] : null;
+        if (prev !== 0) return false;
+      }
+      return true;
+    }
+
+    function zeroWarnText(){
+      const k = state.rules.maxZeroStreak;
+      if (k <= 0) return "❌ 0 ist nicht erlaubt";
+      return `❌ 0 ist hier nicht erlaubt (${k}× in Folge erlaubt)`;
+    }
+
+    function escapeHtml(str){
+      return String(str)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    function updateZeroRuleUI(){
+      const input = document.getElementById("maxZeroInput");
+      input.value = String(state.rules.maxZeroStreak);
+
+      const hint = document.getElementById("zeroRuleHint");
+      const k = state.rules.maxZeroStreak;
+      hint.textContent = (k <= 0) ? "0 nie erlaubt" : `Max. ${k}× 0 hintereinander`;
+    }
+
+    function renderRounds(){
+      const roundsEl = document.getElementById("rounds");
+      roundsEl.innerHTML = "";
+      const warnText = zeroWarnText();
+
+      for (let r=0; r<state.rounds.length; r++){
+        const group = document.createElement("div");
+        group.className = "group";
+        group.style.marginBottom = "10px";
+
+        // Header + column labels once per round
+        group.innerHTML = `
+          <div class="roundHeader">Runde ${r+1}</div>
+          <div class="colHeader">
+            <div class="spacerName"></div>
+            <div class="cols">
+              <div class="colTag">Ansage</div>
+              <div class="colTag">Ist</div>
+              <div class="colTagPts">Punkte</div>
+            </div>
+          </div>
+        `;
+
+        for (let p=0; p<state.players.length; p++){
+          const bid = state.rounds[r].bid[p];
+          const act = state.rounds[r].actual[p];
+          const pts = calcPoints(bid, act);
+
+          const row = document.createElement("div");
+          row.className = "row";
+          row.innerHTML = `
+            <div class="left">
+              <div class="label">${escapeHtml(state.players[p])}</div>
+            </div>
+
+            <div class="inputs">
+              <input class="num" type="number" min="0" inputmode="numeric"
+                data-kind="bid" data-round="${r}" data-player="${p}" value="${bid ?? ""}">
+              <input class="num" type="number" min="0" inputmode="numeric"
+                data-kind="actual" data-round="${r}" data-player="${p}" value="${act ?? ""}">
+              <div class="pts ${ptsClass(pts)}" data-kind="points" data-round="${r}" data-player="${p}">${pts}</div>
+            </div>
+          `;
+          group.appendChild(row);
+
+          if (isForbiddenZero(r,p)){
+            const warn = document.createElement("div");
+            warn.className = "warnRow";
+            warn.textContent = warnText;
+            group.appendChild(warn);
+          }
+        }
+
+        if (r === state.rounds.length - 1){
+          const btnWrap = document.createElement("div");
+          btnWrap.className = "row";
+          btnWrap.style.justifyContent = "flex-start";
+          btnWrap.innerHTML = `<button class="btn primary" style="width:100%;" onclick="addRound()">+ Runde</button>`;
+          group.appendChild(btnWrap);
+        }
+
+        roundsEl.appendChild(group);
+      }
+    }
+
+    function renderSums(){
+      const sums = new Array(state.players.length).fill(0);
+      for (let r=0; r<state.rounds.length; r++){
+        for (let p=0; p<state.players.length; p++){
+          sums[p] += calcPoints(state.rounds[r].bid[p], state.rounds[r].actual[p]);
+        }
+      }
+
+      const sumGroup = document.getElementById("sumGroup");
+      sumGroup.innerHTML = "";
+      for (let p=0; p<state.players.length; p++){
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `
+          <div class="left"><div class="label">${escapeHtml(state.players[p])}</div></div>
+          <div class="pts sumPts ${ptsClass(sums[p])}">${sums[p]}</div>
+        `;
+        sumGroup.appendChild(row);
+      }
+    }
+
+    function renderPlayers(){
+      const g = document.getElementById("playersGroup");
+      g.innerHTML = "";
+      state.players.forEach((name, idx) => {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `
+          <div class="nameRow">
+            <input class="nameInput" data-kind="playerName" data-player="${idx}" value="${escapeHtml(name)}">
+            <button class="iconBtn" data-kind="removePlayer" data-player="${idx}" ${state.players.length<=1 ? "disabled" : ""}>×</button>
+          </div>
+        `;
+        g.appendChild(row);
+      });
+    }
+
+    function renderAll(){
+      ensureAtLeastOneRound();
+      updateZeroRuleUI();
+      renderRounds();
+      renderSums();
+      renderPlayers();
+    }
+
+    // Screen switching
+    window.showScreen = function(which){
+      const score = document.getElementById("screenScore");
+      const set = document.getElementById("screenSettings");
+      const tabScore = document.getElementById("tabScore");
+      const tabSet = document.getElementById("tabSettings");
+
+      if (which === "settings"){
+        score.classList.remove("active");
+        set.classList.add("active");
+        tabScore.classList.remove("active");
+        tabSet.classList.add("active");
+      } else {
+        set.classList.remove("active");
+        score.classList.add("active");
+        tabSet.classList.remove("active");
+        tabScore.classList.add("active");
+      }
+    }
+
+    // Input handling
+    document.addEventListener("input", (e) => {
+      const el = e.target;
+      if (!(el instanceof HTMLInputElement)) return;
+
+      if (el.dataset.kind === "maxZero"){
+        const v = Number(el.value);
+        state.rules.maxZeroStreak = Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 2;
+        saveState();
+        updateZeroRuleUI();
+        renderRounds();
+        setStatus("Regel gespeichert");
+        return;
+      }
+
+      if (el.dataset.kind === "bid" || el.dataset.kind === "actual"){
+        const r = Number(el.dataset.round);
+        const p = Number(el.dataset.player);
+        if (!Number.isFinite(r) || !Number.isFinite(p)) return;
+
+        const bidEl = document.querySelector(`input[data-kind="bid"][data-round="${r}"][data-player="${p}"]`);
+        const actEl = document.querySelector(`input[data-kind="actual"][data-round="${r}"][data-player="${p}"]`);
+
+        state.rounds[r].bid[p] = numOrNull(bidEl.value);
+        state.rounds[r].actual[p] = numOrNull(actEl.value);
+
+        saveState();
+        renderRounds();
+        renderSums();
+        setStatus("gespeichert");
+        return;
+      }
+
+      if (el.dataset.kind === "playerName"){
+        const p = Number(el.dataset.player);
+        if (!Number.isFinite(p)) return;
+
+        state.players[p] = el.value || `Spieler ${p+1}`;
+        saveState();
+        renderRounds();
+        renderSums();
+        setStatus("Namen gespeichert");
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      const el = e.target;
+      if (!(el instanceof HTMLElement)) return;
+
+      if (el.dataset.kind === "removePlayer"){
+        if (state.players.length <= 1) return;
+
+        const p = Number(el.dataset.player);
+        if (!Number.isFinite(p)) return;
+
+        const name = state.players[p] || `Spieler ${p+1}`;
+        const ok = confirm(`Spieler "${name}" wirklich entfernen?\nAlle Werte werden gelöscht.`);
+        if (!ok) return;
+
+        state.players.splice(p, 1);
+        for (const r of state.rounds){
+          r.bid.splice(p, 1);
+          r.actual.splice(p, 1);
+        }
+        saveState();
+        renderAll();
+        setStatus(`"${name}" entfernt`);
+      }
+    });
+
+    // Actions
+    window.addRound = function(){
+      state.rounds.push({
+        bid: new Array(state.players.length).fill(null),
+        actual: new Array(state.players.length).fill(null)
+      });
+      saveState();
+      renderRounds();
+      renderSums();
+      setStatus(`Runde ${state.rounds.length} hinzugefügt`);
+
+      const roundsEl = document.getElementById("rounds");
+      const last = roundsEl.lastElementChild;
+      if (last) last.scrollIntoView({behavior:"smooth", block:"end"});
+    }
+
+    window.addPlayer = function(){
+      const newName = `Spieler ${state.players.length + 1}`;
+      state.players.push(newName);
+      for (const r of state.rounds){
+        r.bid.push(null);
+        r.actual.push(null);
+      }
+      saveState();
+      renderAll();
+      setStatus(`${newName} hinzugefügt`);
+    }
+
+    window.resetAll = function(){
+      const ok = confirm("Wirklich alles zurücksetzen? (Alle Runden & Punkte werden gelöscht)");
+      if (!ok) return;
+
+      state = defaultState();
+      localStorage.removeItem(STORAGE_KEY);
+      ensureAtLeastOneRound();
+      saveState();
+      renderAll();
+      setStatus("alles zurückgesetzt");
+      showScreen("score");
+    }
+
+    // Init
+    state = sanitizeState(state);
+    ensureAtLeastOneRound();
+    renderAll();
+    setStatus("bereit");
+  </script>
+</body>
+</html>
